@@ -4,6 +4,52 @@ Two phases, matching the two consumers of the dataset. Phase 1 is broken into
 steps; each step gets its own spec in this directory. Phase 2 is sketched only —
 it will be broken down once phase 1 lands.
 
+## Status revision (2026-12-22)
+
+**This section gives the current state. The rest of this file is kept as it was written**, so
+several passages below still describe the candidate as not installed or the cutover as not
+authorised. Where they disagree with this section about the current state, this section wins.
+
+### Current state
+
+| | state | source |
+|---|---|---|
+| **Production API** | `dev2026/api` (`api.app:app`), without a Dask client. It replaced `woa23_app.py` on VM24 on **2026-09-04** | [`D4-post-cutover-observation.md`](../../runs/d4/D4-post-cutover-observation.md) §0 |
+| **API version** | OpenAPI `info.version` **1.1.0** (set 2026-08-19). It is not a repo version; repo milestones such as v0.2.0 are in [`change_log.md`](../../change_log.md) | [`008`](008-s2b-deterministic-row-order.md) §9 |
+| **Source on GitHub** | On `main` since 2026-09-04, through PR #2 (`06bfdcc8`). The deployment was extracted from commit `f66ddd8`. That commit is not itself published on GitHub, but its `dev2026/` content is what PR #2 copied; PR #2 then updated one deployment file, `deploy/ecosystem.production.config.js`, to the settings used on the host | [`D4-pr-review-material.md`](../../runs/d4/D4-pr-review-material.md) §2–§3 |
+| **Launcher, PM2, nginx** | `deploy/production_app.sh` and `deploy/ecosystem.production.config.js` are in use. nginx terminates the public TLS and proxies to the app over loopback HTTP | same observation, §0 |
+| **Last comparison with the host** | 2026-12-22, read-only: the five files in `dev2026/api/` on VM24 had the same Git blob hashes as `main` at `db0342eb`, and the served OpenAPI document reported 1.1.0. This is one point in time, not monitoring. The check sent three GET requests for the OpenAPI document, which may appear in access logs | this revision |
+
+The deployment directory on VM24 is not a Git repository, so it has no branch or HEAD to compare.
+Merging to `main` does not deploy anything.
+
+### Passages below that no longer describe the current state
+
+| passage | current state |
+|---|---|
+| Reference, `011`: launcher and PM2 config "not installed" | Installed at the 2026-09-04 cutover |
+| "Work happens on `perf/2026-s1-remove-dask`" | Historical. New work starts from the current GitHub `main` and returns through a pull request |
+| S1: "the app installs a distributed Dask client" | True of `woa23_app.py`. The production app has no Dask client |
+| S2 status and tracks: deployment, TLS and cutover "OPEN", "Nothing is installed", "never run as a deployment" | The candidate has run as the production deployment since 2026-09-04 |
+| **B2–B5** "OPEN" | The four conditions are absent from the installed launcher and config: the app is `api.app:app` (B2), port and store come from the config (B3, B4), and there is no `--reload` (B5). No separate closure record was written |
+| **B6** "OPEN" | Decided 2026-08-20 ([`012`](012-b6-avx2-polars-decision-memo.md)): mainline polars kept. The AVX2 masking is an accepted risk, **not** a resolved one |
+| **B7** "OPEN" | The deployment uses its own virtual environment, built from `uv.lock` ([record](../../runs/d4/D4-f66ddd8-provisioning.md)). No separate closure record was written |
+| S2, "three defects": `--reload` | Absent from the WOA23 launcher. The neighbouring services were not checked |
+| S2, "three defects": CSV temporary file | **Still present**, now in `dev2026/api/app.py` |
+| S2b "not implemented" / "not deployed" | Implemented, and in production as API 1.1.0 |
+| S3 sub-item, empty CSV (spec 006) | In production. It was carried by the cutover candidate, not by S3 |
+| S6 "blocked on S1–S5" | The cutover took place on 2026-09-04 without waiting for S3–S5. Those steps were not part of it |
+| Phase 2 "Sketch only" | Predates the work recorded under v0.2.0; see the [GeoServer / PostGIS guide](docs/geoserver-postgis-performance/README.md). The six items were not re-assessed for this revision |
+
+### Not established by this revision
+
+- **No speed-up is claimed for production.** The records contain no like-for-like measurement of the
+  previous production version ([record](../../runs/d4/D4-post-save-and-apppath-benchmark.md) §3).
+- **No equivalence with the previous deployment, capacity limit or store content integrity** is established.
+- **The rollback path was not exercised** for this revision, so nothing here says that it works today.
+- Risks accepted at the cutover stay as recorded in §5 of the same record. On 2026-12-22 the service was
+  running from the deployed tree after a host restart on 2026-12-11; how it was started was not examined.
+
 ## How a step moves
 
 ```
@@ -47,6 +93,7 @@ produced by the shared harness so the two runs are comparable.
   renumbered when the PI assigned B6 to AVX2): nothing has shown production's interpreter
   carries the candidate's dependencies. **Installing into `conf/` and the cutover each
   need their own authorisation.**
+  *Correction 2026-12-22: installed at the 2026-09-04 cutover — [status revision (2026-12-22)](#status-revision-2026-12-22).*
 - [`012-b6-avx2-polars-decision-memo.md`](012-b6-avx2-polars-decision-memo.md) — **B6,
   DECIDED 2026-08-20: mainline polars `1.27.1` retained**; `polars-lts-cpu` **not installed
   and not evaluated** in this campaign. Because nothing changes, **no C1/C2 re-run
@@ -121,6 +168,9 @@ produced by the shared harness so the two runs are comparable.
 committed once it passes review; implementation and benchmarks are separate
 commits after that.
 
+> **Correction 2026-12-22:** the branch rule above is historical. Start from the current GitHub
+> `main` and open a pull request — [status revision (2026-12-22)](#status-revision-2026-12-22).
+
 ---
 
 ## Phase 1 — Web API / Zarr (VM24)
@@ -147,6 +197,9 @@ with `tide_app` and `mhw_app`. Removing it is 1.35×–8.4× faster across every
 shape measured, from 102 rows to 64,800. Largest win, smallest change, no
 data-format consequences.
 
+> **Correction 2026-12-22:** "the app" here is `woa23_app.py`. The production app has had no Dask
+> client since 2026-09-04 — [status revision (2026-12-22)](#status-revision-2026-12-22).
+
 **Gate as run:** variant 5.2B — *semantic* equality over the full contract case
 list, because D2a alone cannot pin production's hash seed. Byte-identical output is
 what variant 5.2A would establish, and that needs D2b.
@@ -158,6 +211,9 @@ what variant 5.2A would establish, and that needs D2b.
 candidate — `c1r` PASS 2026-08-26 and `c2k` PASS 2026-08-26. D1 real-store depth
 characterization, PM2 / deployment validation, B1–B5, B7, cutover and **all**
 performance validation remain **open and separate**.
+
+> **Correction 2026-12-22:** the candidate was deployed on 2026-09-04. This status line, the tables
+> below and the list of host defects are kept as written — [status revision (2026-12-22)](#status-revision-2026-12-22).
 
 > #### C1/C2 correctness validation — COMPLETE (2026-08-26)
 >
@@ -199,6 +255,9 @@ performance validation remain **open and separate**.
 **The remaining tracks, each separate from C1/C2 correctness and from one another.**
 C1/C2 correctness validation is **complete**; **nothing below is closed by it**, and no
 result below may be inferred from `c1r` or `c2k`:
+
+> **Correction 2026-12-22:** the deployment, B2–B7 and cutover rows below predate the 2026-09-04
+> cutover — [status revision (2026-12-22)](#status-revision-2026-12-22).
 
 | track | status |
 |---|---|
@@ -253,6 +312,9 @@ value.
 · **Status:** **contract decision MADE 2026-08-19; implementation planned, not
 implemented** · **This is an API contract change, not a refactor**
 
+> **Correction 2026-12-22:** implemented, and in production as API 1.1.0 since 2026-09-04. The
+> "not deployed" and "What remains before deployment" passages below are historical — [status revision (2026-12-22)](#status-revision-2026-12-22).
+
 **The decision (PI, 2026-08-19), settling spec 003 Q3 and Q4:** rows are ordered
 ascending by **`(time_period, depth, lat, lon)`**, with `time_period` sorted
 **numerically, never as a string**, and the contract binds **JSON and CSV alike**.
@@ -297,7 +359,7 @@ required**. It is an informative estimate, never a production-overhead figure.
 
 - ~~**PM2 alternate-port staging validation**~~ — **DONE 2026-08-20 (`pm2B`), PASS**
   against a synthetic store ([`010`](010-pm2-staging-validation.md) rev 4);
-- **the polars CPU baseline decision** ([`012`](012-polars-cpu-baseline-decision.md)),
+- **the polars CPU baseline decision** ([`012`](012-b6-avx2-polars-decision-memo.md)),
   **open** — if it changes the runtime, the contract and performance evidence must be
   re-established **first**;
 - **B6** — show that the interpreter which will serve production carries the candidate's
@@ -361,6 +423,9 @@ non-obvious failure modes.
 006.** A valid query with no matching data would return **200 with a header-only
 CSV** instead of today's **400**.
 
+> **Correction 2026-12-22:** this change is in production, carried by the cutover candidate rather
+> than by S3 — [status revision (2026-12-22)](#status-revision-2026-12-22).
+
 **Flagged, not folded in.** This is an **intentional API behaviour change**, and a
 candidate change that carries it must:
 
@@ -406,6 +471,8 @@ decision needs a cold-cache benchmark that does not yet exist. Do not pre-commit
 
 **Spec:** not yet written · **Status:** blocked on S1–S5
 
+> **Correction 2026-12-22:** the cutover took place on 2026-09-04 — [status revision (2026-12-22)](#status-revision-2026-12-22).
+
 Deploy the candidate, re-verify the contract against production, review the nginx
 proxy cache policy for a dataset that never changes, and retire the old process.
 The nginx cache is currently masking real performance from anyone measuring
@@ -418,6 +485,9 @@ an under-used opportunity.
 
 Sketch only. To be broken into steps after phase 1. Evidence so far is in
 `docs/BASELINE.md`; none of it is confirmed by `EXPLAIN ANALYZE`.
+
+> **Correction 2026-12-22:** this sketch predates the work recorded under repo version v0.2.0 —
+> [status revision (2026-12-22)](#status-revision-2026-12-22).
 
 1. **Confirm or kill the `MIN/MAX(value) OVER ()` hypothesis.** All ten SQL views
    compute a global min/max inside the virtual table, which GeoServer's tile BBOX
