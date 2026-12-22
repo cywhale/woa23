@@ -52,7 +52,7 @@ The dataset has **two independent consumers**, and both are in scope:
 
 | | consumer | host | current state |
 |---|---|---|---|
-| **A** | FastAPI reading a ~33 GB Zarr store | VM24 `192.168.2.24` | in production; phase 1 of this work |
+| **A** | FastAPI reading a ~33 GB Zarr store | VM24 `192.168.2.24` | in production; since 2026-09-04 it is `dev2026/api` (API 1.1.0), without Dask |
 | **B** | Postgres 16 + PostGIS on port **5433**, read by GeoServer via SQL views → WMS/WMTS for the front-end map portal | VM34 `192.168.2.34` | in production; phase 2 |
 
 Path B was populated from path A's Zarr store by `dev/zarr2postgis.ipynb`.
@@ -79,7 +79,8 @@ https://eco.odb.ntu.edu.tw/api/woa23?lon0=135&lat0=15&lon1=150&lat1=20&dep1=60&p
   levels): <https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DOCUMENTATION/WOA23_Product_Documentation.pdf>
   (mirror: <https://odv.awi.de/fileadmin/user_upload/odv/data/WOA23/woa23documentation.pdf>)
 - Repo `README.md` — API surface and citation
-- `dev2026/specs/ROADMAP.md` — the two phases and phase 1's steps; **start here**
+- `dev2026/specs/ROADMAP.md` — the two phases and phase 1's steps; **start here**, with its
+  status revision, which says which older passages no longer describe production
 - `dev2026/specs/NNN-*.md` — one spec per step; these are what you review
 - `dev2026/specs/docs/BASELINE.md` — the measurement record every spec cites.
   This file duplicates its key findings under "Established facts" below.
@@ -97,10 +98,12 @@ https://eco.odb.ntu.edu.tw/api/woa23?lon0=135&lat0=15&lon1=150&lat1=20&dep1=60&p
 These are hard constraints agreed with the PI. Flag any violation you see.
 
 - **Nothing existing gets overwritten.** `woa23_app.py`, `src/`, `dev/`, `conf/`,
-  `requirements.txt`, `Pipfile` stay as they are. New work goes in `dev2026/`
-  (and a future `app2026/` for the candidate API). The old Jupyter notebooks in
-  `dev/` are the historical record of how the data was built — they are not to be
-  "cleaned up".
+  `requirements.txt`, `Pipfile` stay as they are. New work goes in `dev2026/`. The
+  old Jupyter notebooks in `dev/` are the historical record of how the data was
+  built — they are not to be "cleaned up". `woa23_app.py` and `conf/` describe the
+  application that production ran before 2026-09-04 and belong to the rollback path.
+- **`dev2026/api/` and `dev2026/deploy/` are production source.** Review a change there as
+  a change to the live service, even though merging it deploys nothing.
 
   > **PI DECISION, 2026-08-05 — closed.** The candidate API lives at
   > **`dev2026/api/`** (module `api.app:app`, run from `dev2026/` with its own uv
@@ -114,15 +117,19 @@ These are hard constraints agreed with the PI. Flag any violation you see.
 
 - **This file is the canonical reviewer briefing and stays at
   `dev2026/CODEX_REVIEWER.md`.** (PI decision, relayed 2026-08-05.)
-- **Work happens on the `perf/2026-s1-remove-dask` branch; `main` stays clean.**
-  A spec is committed once it passes review; implementation and benchmarks land as
-  separate commits after that. (PI decision, relayed 2026-08-05.)
+- **Work starts from the current GitHub `main`, on a short-lived branch, and returns
+  through a pull request the PI merges.** The earlier campaign branch is history: do not
+  push its unpublished commits or open pull requests from it. A spec is committed once it
+  passes review; implementation and benchmarks land as separate commits after that.
+  (PI instruction, 2026-12-22; replaces the branch decision of 2026-08-05.)
 - **`.claude/` is not version-controlled.** It holds the local Claude Code safety
   hook and permission settings — machine-specific absolute paths and per-host
   policy, not product or benchmark code. (PI decision, relayed 2026-08-05.)
-- **The remote production directory is read-only.** On VM24,
-  `PRJ_DIR=/home/odbadmin/python/woa23` and `SRC_DIR=/home/odbadmin/Data/woa23/netcdf`
-  may be read but never modified. Benchmark artefacts go in a separate directory.
+- **The remote production directories are read-only.** On VM24, the deployed tree
+  `/home/odbadmin/python/woa23-f66ddd8`, `PRJ_DIR=/home/odbadmin/python/woa23` and
+  `SRC_DIR=/home/odbadmin/Data/woa23/netcdf` may be read but never modified. `PRJ_DIR` no
+  longer runs the API, but it holds the live Zarr store and the rollback copy of the old
+  application, so it is not disposable. Benchmark artefacts go in a separate directory.
   No restarting services, no editing production config, without the PI saying so.
 - **Do not generate load against production** beyond light sequential probing.
   Concurrency testing needs an explicit decision and probably a non-production
@@ -157,9 +164,10 @@ credentials. Postgres is reached the same way: a **read-only** role whose passwo
 lives only in `~/.pgpass` on VM34 (mode 600), read by libpq itself. The password
 is never printed, never passed on a command line (it would land in `ps` output and
 shell history), and `.pgpass` / `.pg_service.conf` / SSH private keys are in the
-project's `permissions.deny` list. Benchmarks on VM24 run under the **production
-interpreter** (`~/.pyenv/versions/py311/bin/python3.11`) rather than a private
-env, so measured versions are production's.
+project's `permissions.deny` list. The benchmarks below ran under
+`~/.pyenv/versions/py311/bin/python3.11`, the production interpreter **until 2026-09-04**.
+Production now uses its own virtual environment (Python 3.11.14, built from `uv.lock`), so
+a new benchmark must state which interpreter it used.
 
 **Guardrails.** The project has a `PreToolUse` safety hook
 (`.claude/hooks/safety_guard.py`) so Claude can work unattended: allow-by-default,
@@ -204,6 +212,13 @@ spec (Claude)  →  review (you)  →  implement (Claude)  →  review (you)  �
 
 Treat the first two as measured, and everything under "open questions" as
 unverified hypothesis that you should attack.
+
+> **These facts were measured in August 2026, before the 2026-09-04 cutover.** In §2–§5,
+> "production" and "prod" mean the previous application, `woa23_app.py` with a Dask client.
+> They are kept as the reason for the change and do not describe the service running now.
+> The first measurements of the current service are in
+> [`runs/d4/`](../runs/d4/D4-post-save-and-apppath-benchmark.md); they are not a
+> like-for-like comparison with the numbers here.
 
 ### 1. An nginx proxy cache was masking the API's real performance
 
@@ -278,13 +293,14 @@ warm.
 
 **e. Production hygiene, confirmed on the host.**
 
-- `--reload` **is** live: three `gunicorn ... -w 2 ... --reload` processes,
-  54 days uptime (same on `tide_app`, `mhw_app`).
+- `--reload` **was** live in August 2026: three `gunicorn ... -w 2 ... --reload` processes,
+  54 days uptime (same on `tide_app`, `mhw_app`). The current WOA23 launcher does not use it.
 - **Polars is running on a CPU lacking the instructions its build requires.** The
   host is a Xeon Gold 6326, but VMware masks `avx2`, `bmi1`, `bmi2`, `lzcnt`.
   Polars warns it "will likely result in a crash". Both `polars` and
   `polars-lts-cpu` 1.27.1 are installed (plus `polars-runtime-32` 1.35.2) and the
-  active build is the AVX2 one. Latent crash risk in the API's hot path.
+  active build is the AVX2 one. Latent crash risk in the API's hot path. The PI decided on
+  2026-08-20 to keep mainline polars and accept this risk (spec 012); it is not resolved.
 - Leftover `data/test` Zarr group in the store.
 
 ### 4. Still unmeasured
@@ -300,13 +316,14 @@ warm.
   RAM. There is no benchmark that drops caches first, and the re-chunking decision
   depends entirely on that missing measurement.
 - The CSV endpoint creates `NamedTemporaryFile(delete=False)` and never removes
-  it (`woa23_app.py:440`).
+  it (`woa23_app.py:440`). The current `dev2026/api/app.py` still does this.
 
 ### 5. Proposed optimisation order (challenge this)
 
 1. Remove Dask from the read path — largest win, smallest change, no data-format
-   consequences.
+   consequences. **Done; in production since 2026-09-04.**
 2. Resolve the polars build so the hot path is not on an unsupported CPU baseline.
+   **Decided 2026-08-20: kept as is, risk accepted (spec 012).**
 3. Cache opened datasets (~10%; interacts with the multi-worker model).
 4. Re-chunking — only justified by cold-read behaviour, which has not been
    measured. Costs a full rebuild plus storage.
@@ -402,7 +419,7 @@ never references.
 - Any claim that a change is faster **without a paired before/after JSON**.
 - Caching designs: an in-process Zarr dataset cache interacts with gunicorn's
   multi-worker model, memory limits (`max_memory_restart: '4G'` in
-  `conf/ecosystem.config.js`), and the OS page cache over a 33 GB store. The
+  `dev2026/deploy/ecosystem.production.config.js`), and the OS page cache over a 33 GB store. The
   obvious fix has non-obvious failure modes — find them.
 - Re-chunking proposals: they cost storage and a rebuild, and they optimise one
   access pattern at another's expense. Demand the amplification numbers.
@@ -449,3 +466,5 @@ An open review finding is never closed by editing this file.
 | 2026-08-05 | PI (relayed) | **Location of this briefing file** fixed at `dev2026/CODEX_REVIEWER.md`; branch name `perf/2026-s1-remove-dask`; `.claude/` excluded from version control. These concern the repo's own housekeeping and are unrelated to where the *candidate API* lives, which was a separate open question — see the next row. |
 | 2026-08-05 | Claude | Added the rule that starting/stopping processes on VM24/VM34 needs explicit PI authorisation. |
 | 2026-08-05 | **PI** | **D1 decided: the candidate API lives at `dev2026/api/`; `app2026/` is not used in this phase.** The reviewer recommended `app2026/`; the PI chose otherwise. The `OPEN DECISION` block above is closed and the rule now records the decision. The PI stated explicitly that this settles repository layout only and authorises nothing to be run on any host. |
+| 2026-12-22 | **PI** (instruction), Claude (text) | Branch rule replaced: work starts from the current GitHub `main` and returns through a pull request; the campaign branch named in the 2026-08-05 row is history. Rules now name the deployed tree and treat `dev2026/api/` and `dev2026/deploy/` as production source. |
+| 2026-12-22 | Claude | Facts updated for the 2026-09-04 cutover: production runs `dev2026/api` (API 1.1.0) without Dask; the August measurements are labelled as describing the previous application. No measurement was changed. |

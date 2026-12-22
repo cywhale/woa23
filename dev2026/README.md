@@ -6,8 +6,22 @@ Rebuild of the performance story for the two consumers of the WOA23 dataset:
 2. **PostGIS / GeoServer** — the same data flattened into Postgres for WMS/WMTS
    SQL views (VM34, `192.168.2.34`)
 
-Nothing in here modifies `dev/`, `src/`, `woa23_app.py`, or any production path.
-New code lives here; the old notebooks stay as the record of how the data was built.
+This directory began as an evaluation beside the original application. **Since 2026-09-04
+it is also the source of the production Web API**, so a change under `api/` or `deploy/` is a
+change to production code. `dev/`, `src/`, `conf/` and `woa23_app.py` in the repository root
+are left as they were: the notebooks record how the data was built, and the rest is the
+application that production ran before.
+
+## Source, deployment and version
+
+These are separate things; one does not tell you the others.
+
+| | what it is | where to look |
+|---|---|---|
+| **Source** | `api/` and `deploy/` on GitHub `main` | this repository. Merging does not deploy |
+| **Deployment** | a copy of `dev2026/` on VM24, not a Git checkout, extracted from commit `f66ddd8`. That commit is not published on GitHub, but its content reached `main` through PR #2. On 2026-12-22 the deployed `api/` files were identical to `main` at `db0342eb` | [status revision](specs/ROADMAP.md#status-revision-2026-12-22) |
+| **API version** | OpenAPI `info.version`, now **1.1.0**, set in `api/app.py`. It describes the API contract | the served OpenAPI document |
+| **Repo version** | milestones and tags such as **v0.2.0**. They do not say which API version is deployed | [`change_log.md`](../change_log.md) |
 
 ## Where things are
 
@@ -29,8 +43,10 @@ results without carrying forward host-specific operation instructions.
 
 ## Environment
 
-Managed with `uv`, pinned to the same versions production runs (`../requirements.txt`)
-so measurements are representative.
+Managed with `uv`. The production virtual environment was built from this `uv.lock`
+([record](../runs/d4/D4-f66ddd8-provisioning.md)), with Python 3.11.14. `../requirements.txt`
+belongs to the previous application. Dask stays in the lockfile only for the benchmark
+harness; the API does not use it.
 
 ```bash
 cd dev2026 && uv sync

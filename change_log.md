@@ -21,6 +21,18 @@
 
 #### v0.1.3 Decouple shared Dask service and add reconnect-capable client
 
+#### API 1.1.0 production deployment (2026-09-04; entry added 2026-12-22, no repo version assigned)
+
+    -- "API 1.1.0" is the OpenAPI info.version; it is a separate series from the repo versions (v0.x.y) in this file
+    -- remove the Dask client from the WOA23 API; production now runs dev2026/api (api.app:app) instead of woa23_app.py
+    -- row order is part of the API contract since 1.1.0: time_period, depth, lat, lon, all ascending (JSON and CSV)
+    -- the order of value columns is fixed by the code instead of depending on the process (spec 015)
+    -- a valid CSV query that matches no data returns 200 with a header-only CSV instead of 400; JSON already returned 200 with []
+    -- endpoint URLs and request parameters are unchanged
+    -- source merged in PR #2 and records in PR #3, both on 2026-09-04
+    -- no speed-up over the previous production version is claimed: no like-for-like production baseline exists
+    -- see runs/d4/D4-post-cutover-observation.md and dev2026/specs/ROADMAP.md (status revision)
+
 #### v0.2.0 WOA23 PostGIS / GeoServer performance milestone (2026-11-18)
 
     -- validate the N1 style method across representative WOA23 layers and four palette families
