@@ -3,8 +3,9 @@
 For any work in this repository. These rules do not grant access to a host or permission to deploy.
 
 - **Know which code is live.** `dev2026/api/` and `dev2026/deploy/` are the source of the production
-  Web API. The root `woa23_app.py`, `src/` and `conf/` are the previous application, kept for history
-  and rollback; leave them unchanged unless the task is about them.
+  Web API. The root `woa23_app.py`, `src/` and `conf/` are the previous application, kept for historical
+  reference and as an **unverified rollback candidate**: whether it can still be restored to service has
+  not been confirmed. Leave them unchanged unless the task is about them.
 - **Merging is not deploying.** Deploying, restarting a service, writing to a database, changing
   GeoServer and sending load to a public endpoint each need the owner's explicit approval for that
   action. An earlier approval, a plan or a passing test does not carry over.

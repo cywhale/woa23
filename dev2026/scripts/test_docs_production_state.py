@@ -206,6 +206,14 @@ class AllDocs(unittest.TestCase):
                 for pattern, why in UNSUPPORTED:
                     self.assertNotRegex(sentence, "(?i)" + pattern, "%s: %s" % (rel, why))
 
+    def test_rollback_is_only_an_unverified_candidate(self):
+        # The guidance files must not suggest that the previous application can simply be restored.
+        for rel, count in ((AGENTS, 1), (REVIEWER, 2)):
+            text = flat(read(rel)).replace("**", "")
+            self.assertEqual(text.count("unverified rollback candidate"), count, rel)
+            self.assertEqual(len(re.findall(r"(?i)\brollback\b", text)), count, rel)
+            self.assertRegex(text, r"(?:has not been|is not) confirmed", rel)
+
     def test_other_projects_stay_out(self):
         for rel in DOCS:
             for name in OUT_OF_SCOPE:

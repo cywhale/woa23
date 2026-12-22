@@ -101,7 +101,8 @@ These are hard constraints agreed with the PI. Flag any violation you see.
   `requirements.txt`, `Pipfile` stay as they are. New work goes in `dev2026/`. The
   old Jupyter notebooks in `dev/` are the historical record of how the data was
   built — they are not to be "cleaned up". `woa23_app.py` and `conf/` describe the
-  application that production ran before 2026-09-04 and belong to the rollback path.
+  application that production ran before 2026-09-04. They are kept for reference and as
+  an unverified rollback candidate; whether it can still be restored is not confirmed.
 - **`dev2026/api/` and `dev2026/deploy/` are production source.** Review a change there as
   a change to the live service, even though merging it deploys nothing.
 
@@ -128,8 +129,9 @@ These are hard constraints agreed with the PI. Flag any violation you see.
 - **The remote production directories are read-only.** On VM24, the deployed tree
   `/home/odbadmin/python/woa23-f66ddd8`, `PRJ_DIR=/home/odbadmin/python/woa23` and
   `SRC_DIR=/home/odbadmin/Data/woa23/netcdf` may be read but never modified. `PRJ_DIR` no
-  longer runs the API, but it holds the live Zarr store and the rollback copy of the old
-  application, so it is not disposable. Benchmark artefacts go in a separate directory.
+  longer runs the API, but it holds the live Zarr store and a copy of the old application
+  (an unverified rollback candidate), so it is not disposable. Benchmark artefacts go in a
+  separate directory.
   No restarting services, no editing production config, without the PI saying so.
 - **Do not generate load against production** beyond light sequential probing.
   Concurrency testing needs an explicit decision and probably a non-production
